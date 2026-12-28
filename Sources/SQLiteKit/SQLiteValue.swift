@@ -30,13 +30,19 @@ public extension SQLiteValue {
 
     /// The value as a SQL literal — how sqlite3 renders it in `quote` /
     /// `insert` modes and `.dump`. Strings are single-quoted (quotes
-    /// doubled), blobs become `X'…'`, NULL becomes `NULL`.
+    /// doubled), blobs become `X'…'`, NULL becomes `NULL`. Text containing
+    /// NUL uses a `char(0)` concatenation expression so the SQL is replayable.
     var sqlLiteral: String {
         switch self {
         case .null: return "NULL"
         case .integer(let i): return String(i)
         case .real(let d): return Self.realLiteral(d)
-        case .text(let s): return "'" + s.replacingOccurrences(of: "'", with: "''") + "'"
+        case .text(let s):
+            let quoted = "'" + s.replacingOccurrences(of: "'", with: "''") + "'"
+            guard s.contains("\u{0}") else { return quoted }
+            // SQLite's tokenizer stops at raw NUL even with an explicit SQL
+            // byte count. char(0) also works with UTF-16 database encodings.
+            return "(" + quoted.replacingOccurrences(of: "\u{0}", with: "'||char(0)||'") + ")"
         case .blob(let b): return "X'" + b.map { String(format: "%02x", $0) }.joined() + "'"
         }
     }

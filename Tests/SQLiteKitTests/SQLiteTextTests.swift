@@ -39,4 +39,31 @@ import Testing
         let named = try db.evaluate("SELECT :value;", [":value": .text(values[1])])[0].rows
         #expect(named == [[.text(values[1])]])
     }
+
+    @Test(arguments: ["UTF-8", "UTF-16le", "UTF-16be"])
+    func formattedTextReplaysWithoutTruncation(encoding: String) throws {
+        let source = try SQLiteDatabase.inMemory()
+        try source.evaluate("CREATE TABLE t(value TEXT);")
+        let values = ["a\u{0}b", "\u{0}", "\u{0}\u{0}", "\u{0}é'🙂\u{0}終\u{0}", "", "after"]
+        for value in values {
+            try source.evaluate("INSERT INTO t VALUES (?);", [.text(value)])
+        }
+        let set = try source.evaluate("SELECT value FROM t ORDER BY rowid;")[0]
+        let script = ResultFormatter(mode: .insert, insertTable: "t").render(set)
+        #expect(!script.contains("\u{0}"))
+
+        let restored = try SQLiteDatabase.inMemory()
+        try restored.evaluate("PRAGMA encoding = '\(encoding)'; CREATE TABLE t(value TEXT);")
+        #expect(try restored.evaluate("PRAGMA encoding;")[0].rows == [[.text(encoding)]])
+        try restored.evaluate(script)
+        let rows = try restored.evaluate("SELECT value FROM t ORDER BY rowid;")[0].rows
+        #expect(rows == set.rows)
+
+        for value in values {
+            let single = ResultSet(columns: ["value"], rows: [[.text(value)]])
+            let expression = ResultFormatter(mode: .quote).render(single)
+            let quoted = try restored.evaluate("SELECT \(expression);")[0].rows
+            #expect(quoted == single.rows)
+        }
+    }
 }
