@@ -67,13 +67,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - name: Select Xcode 26.0
+      # Use the runner's installed watchOS 26.2 support; 26.0 is no longer
+      # available from Apple's platform download catalog.
+      - name: Select Xcode 26.2
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: "26.0"
+          xcode-version: "26.2"
       # Hosted images can omit platform support for older Xcode releases.
       - name: Install watchOS platform support
-        run: xcodebuild -downloadPlatform watchOS -buildVersion 26.0
+        run: xcodebuild -downloadPlatform watchOS -buildVersion 26.2
       - name: Build (watchOS device SDK)
         run: xcodebuild -scheme SQLiteKit -destination 'generic/platform=watchOS' build
 
