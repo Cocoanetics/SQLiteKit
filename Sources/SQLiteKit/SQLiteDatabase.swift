@@ -479,7 +479,11 @@ public final class SQLiteDatabase {
             return .blob(Data())
         default:
             if let c = sqlite3_column_text(stmt, i) {
-                return .text(String(cString: c))
+                // Read the full UTF-8 payload, including embedded NUL bytes.
+                let bytes = UnsafeBufferPointer(start: c, count: Int(sqlite3_column_bytes(stmt, i)))
+                // Preserve cString's replacement of malformed UTF-8 rather
+                // than dropping the entire value when decoding fails.
+                return .text(String(decoding: bytes, as: UTF8.self)) // swiftlint:disable:this optional_data_string_conversion
             }
             return .text("")
         }
