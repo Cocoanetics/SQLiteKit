@@ -67,10 +67,20 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - name: Select Xcode 26.0
+      # Use the runner's installed watchOS 26.2 support; 26.0 is no longer
+      # available from Apple's platform download catalog.
+      - name: Select Xcode 26.2
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: "26.0"
+          xcode-version: "26.2"
+      # The device SDK is sufficient for this build. Avoid simulator downloads
+      # when the selected Xcode already provides it.
+      - name: Ensure watchOS device SDK is installed
+        run: |
+          if ! xcrun --sdk watchos --show-sdk-path; then
+            xcodebuild -downloadPlatform watchOS -buildVersion 26.2
+            xcrun --sdk watchos --show-sdk-path
+          fi
       - name: Build (watchOS device SDK)
         run: xcodebuild -scheme SQLiteKit -destination 'generic/platform=watchOS' build
 
@@ -119,7 +129,8 @@ jobs:
     # Cross-build the SDK and run the suite on an x86_64 emulator with both
     # engine traits on. No `container:` — the emulator needs nested KVM, only
     # available on the bare ubuntu runner image.
-    runs-on: ubuntu-latest
+    # Swift 6.3.2 publishes a host toolchain for Ubuntu 24.04, not 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6

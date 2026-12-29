@@ -150,7 +150,12 @@ public final class SQLiteStatement {
         case .real(let v):
             rc = sqlite3_bind_double(handle, index, v)
         case .text(let v):
-            rc = sqlite3_bind_text(handle, index, v, -1, SQLITE_TRANSIENT)
+            // Count UTF-8 bytes explicitly: a negative length stops at the
+            // first NUL, which is valid data in a Swift String.
+            rc = v.withCString { bytes in
+                sqlite3_bind_text64(handle, index, bytes, UInt64(v.utf8.count),
+                                    SQLITE_TRANSIENT, UInt8(SQLITE_UTF8))
+            }
         case .blob(let v):
             if v.isEmpty {
                 // `withUnsafeBytes` yields a nil base pointer for empty Data,
